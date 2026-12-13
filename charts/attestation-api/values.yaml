@@ -2,7 +2,7 @@ replicaCount: 1
 image:
   repository: dimozone/attestation-api
   pullPolicy: IfNotPresent
-  tag: c3ae143
+  tag: 20f22d2
 imagePullSecrets: []
 nameOverride: ''
 fullnameOverride: ''
@@ -110,17 +110,15 @@ serviceMonitor:
   path: /metrics
   port: mon-http
   interval: 30s
-
-# Public entry on the shared Gateway (templates/httproute.yaml); the Ingress stays until the switch.
 route:
   enabled: true
   hostnames:
-  - attestation-api.dev.dimo.zone
+    - attestation-api.dev.dimo.zone
   paths:
-  - path: /
-    type: PathPrefix
+    - path: /
+      type: PathPrefix
   cors:
     allowOrigins:
-    - https://app.dev.dimo.zone
-    - https://admin.dev.dimo.zone
+      - https://app.dev.dimo.zone
+      - https://admin.dev.dimo.zone
     allowCredentials: true
