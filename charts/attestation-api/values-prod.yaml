@@ -23,21 +23,6 @@ env:
   FETCH_GRPC_ADDR: fetch-api-prod:8086
   DIMO_REGISTRY_CHAIN_ID: 137
   CLOUDEVENT_BUCKET: dimo-ingest-cloudevent-prod
-ingress:
-  enabled: true
-  className: nginx
-  annotations:
-    nginx.ingress.kubernetes.io/auth-tls-secret: ingress/cf-origin-ca
-    nginx.ingress.kubernetes.io/auth-tls-verify-client: 'on'
-    nginx.ingress.kubernetes.io/enable-cors: 'true'
-    nginx.ingress.kubernetes.io/cors-allow-origin: https://app.dimo.zone, https://admin.team.dimo.zone
-    external-dns.alpha.kubernetes.io/hostname: attestation-api.dimo.zone
-  hosts:
-    - host: attestation-api.dimo.zone
-      paths:
-        - path: /
-          pathType: ImplementationSpecific
-  tls: []
 resources:
   limits:
     cpu: 1
@@ -58,7 +43,7 @@ podDisruptionBudget:
 kafka:
   clusterName: kafka-prod-dimo-kafka
 
-# Public entry on the shared Gateway (templates/httproute.yaml); the Ingress stays until the switch.
+# Public entry on the shared Gateway (templates/httproute.yaml).
 route:
   enabled: true
   hostnames:
