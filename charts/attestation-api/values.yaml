@@ -2,7 +2,7 @@ replicaCount: 1
 image:
   repository: dimozone/attestation-api
   pullPolicy: IfNotPresent
-  tag: 3bb1e75
+  tag: 6ccd391
 imagePullSecrets: []
 nameOverride: ''
 fullnameOverride: ''
