@@ -16,7 +16,7 @@ INSTALL_DIR					?= $(DEFAULT_INSTALL_DIR)
 
 
 # Dependency versions
-GOLANGCI_VERSION   	= latest
+GOLANGCI_VERSION   	= v2.16.0
 PROTOC_VERSION		= 31.1
 
 
@@ -57,9 +57,14 @@ docker: dep ## build docker image
 	@docker build -f ./Dockerfile . -t dimozone/$(BIN_NAME):$(VER_CUT)
 	@docker tag dimozone/$(BIN_NAME):$(VER_CUT) dimozone/$(BIN_NAME):latest
 
-tools-golangci-lint: ## install golangci-lint
+tools-golangci-lint: ## install golangci-lint (pinned release, checksum-verified)
 	@mkdir -p $(PATHINSTBIN)
-	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | BINARY=golangci-lint bash -s -- ${GOLANGCI_VERSION}
+	@set -e; V=$(GOLANGCI_VERSION:v%=%); F=golangci-lint-$$V-$$(go env GOOS)-$$(go env GOARCH); T=$$(mktemp -d); \
+	U=https://github.com/golangci/golangci-lint/releases/download/v$$V; \
+	curl -sSfL -o $$T/$$F.tar.gz $$U/$$F.tar.gz; \
+	curl -sSfL -o $$T/sums.txt $$U/golangci-lint-$$V-checksums.txt; \
+	cd $$T && grep " $$F.tar.gz$$" sums.txt | (sha256sum -c - 2>/dev/null || shasum -a 256 -c -); \
+	tar -xzf $$T/$$F.tar.gz -C $$T && mv $$T/$$F/golangci-lint $(PATHINSTBIN)/golangci-lint && rm -rf $$T
 
 tools-protoc: ## install protoc
 	@mkdir -p $(PATHINSTBIN)
