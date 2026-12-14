@@ -32,11 +32,17 @@ func NewService(apiBaseURL string, certPool *x509.CertPool) (*Service, error) {
 	// Configure HTTP client with optional TLS certificate pool.
 	httpClient := &http.Client{
 		Timeout: DefaultTimeout, // Longer timeout for telemetry queries
+		// Keep up to 100 idle connections per host. Without MaxIdleConnsPerHost
+		// the transport keeps 2, and every connection past that is closed after
+		// one request and redialed for the next.
 		Transport: &http.Transport{
 			TLSClientConfig: &tls.Config{
 				MinVersion: tls.VersionTLS12,
 				RootCAs:    certPool,
 			},
+			MaxIdleConns:        100,
+			MaxIdleConnsPerHost: 100,
+			IdleConnTimeout:     90 * time.Second,
 		},
 	}
 	path, err := url.JoinPath(apiBaseURL, "query")
