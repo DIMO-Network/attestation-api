@@ -2,7 +2,7 @@ replicaCount: 2
 image:
   repository: dimozone/attestation-api
   pullPolicy: IfNotPresent
-  tag: 0.1.18
+  tag: 0.1.19
 cronJob:
   enabled: false
   schedule: 0 0 * * 0
@@ -42,17 +42,15 @@ podDisruptionBudget:
   minAvailable: 1
 kafka:
   clusterName: kafka-prod-dimo-kafka
-
-# Public entry on the shared Gateway (templates/httproute.yaml).
 route:
   enabled: true
   hostnames:
-  - attestation-api.dimo.zone
+    - attestation-api.dimo.zone
   paths:
-  - path: /
-    type: PathPrefix
+    - path: /
+      type: PathPrefix
   cors:
     allowOrigins:
-    - https://app.dimo.zone
-    - https://admin.team.dimo.zone
+      - https://app.dimo.zone
+      - https://admin.team.dimo.zone
     allowCredentials: true
