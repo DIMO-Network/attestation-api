@@ -1,6 +1,6 @@
 module github.com/DIMO-Network/attestation-api
 
-go 1.25
+go 1.27.0
 
 require (
 	github.com/DIMO-Network/cloudevent v0.1.4
