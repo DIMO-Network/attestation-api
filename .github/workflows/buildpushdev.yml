@@ -34,7 +34,7 @@ jobs:
           build-args: |
             APP_NAME=${{ env.APP_NAME }}
           push: true
-          platforms: linux/amd64
+          platforms: linux/amd64,linux/arm64
           tags: dimozone/${{ env.APP_NAME }}:${{ steps.slug.outputs.sha7 }}, dimozone/${{ env.APP_NAME }}:latest
 
       - name: Update Image Version in the worker HelmChart values.yaml
