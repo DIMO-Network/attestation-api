@@ -5,7 +5,6 @@ import (
 	"github.com/DIMO-Network/attestation-api/internal/controllers/httphandlers"
 	"github.com/DIMO-Network/attestation-api/internal/controllers/rpc"
 	attgrpc "github.com/DIMO-Network/attestation-api/pkg/grpc"
-	"github.com/DIMO-Network/cloudevent"
 	"github.com/DIMO-Network/server-garage/pkg/fibercommon"
 	"github.com/DIMO-Network/server-garage/pkg/fibercommon/jwtmiddleware"
 	"github.com/DIMO-Network/shared/pkg/middleware/metrics"
@@ -38,6 +37,7 @@ func setupHttpServer(logger *zerolog.Logger, settings *config.Settings, httpCtrl
 		ErrorHandler:          fibercommon.ErrorHandler,
 		DisableStartupMessage: true,
 	})
+	app.Use(fibercommon.DecompressionLimit(0))
 	app.Use(recover.New(recover.Config{
 		Next:              nil,
 		EnableStackTrace:  true,
@@ -52,11 +52,9 @@ func setupHttpServer(logger *zerolog.Logger, settings *config.Settings, httpCtrl
 	app.Get("/swagger/*", swagger.HandlerDefault)
 
 	vehicleAddr := common.HexToAddress(settings.VehicleNFTAddress)
-	// AllOfPermissions compares only the token's contract address and token ID,
-	// so every route also requires the asset to be on our chain.
-	onChain := assetOnChain(uint64(settings.DIMORegistryChainID))
+	chainID := uint64(settings.DIMORegistryChainID)
 
-	vinMiddleware := jwtmiddleware.AllOfPermissions(vehicleAddr, httphandlers.TokenIDParam, []string{tokenclaims.PermissionGetVINCredential})
+	vinMiddleware := jwtmiddleware.AllOfPermissionsOnChain(chainID, vehicleAddr, httphandlers.TokenIDParam, []string{tokenclaims.PermissionGetVINCredential})
 
 	// redirect v1 to v2
 	app.Use(redirect.New(redirect.Config{
@@ -65,20 +63,20 @@ func setupHttpServer(logger *zerolog.Logger, settings *config.Settings, httpCtrl
 		},
 		StatusCode: fiber.StatusTemporaryRedirect,
 	}))
-	app.Post("/v2/attestation/vin/:"+httphandlers.TokenIDParam, jwtAuth, onChain, vinMiddleware, httpCtrl.CreateVINAttestation)
+	app.Post("/v2/attestation/vin/:"+httphandlers.TokenIDParam, jwtAuth, vinMiddleware, httpCtrl.CreateVINAttestation)
 
 	// Vehicle position attestation endpoint
-	locationMiddleware := jwtmiddleware.AllOfPermissions(vehicleAddr, httphandlers.TokenIDParam, []string{tokenclaims.PermissionGetLocationHistory})
-	app.Post("/v2/attestation/vehicle-position/:"+httphandlers.TokenIDParam, jwtAuth, onChain, locationMiddleware, httpCtrl.CreateVehiclePositionAttestation)
+	locationMiddleware := jwtmiddleware.AllOfPermissionsOnChain(chainID, vehicleAddr, httphandlers.TokenIDParam, []string{tokenclaims.PermissionGetLocationHistory})
+	app.Post("/v2/attestation/vehicle-position/:"+httphandlers.TokenIDParam, jwtAuth, locationMiddleware, httpCtrl.CreateVehiclePositionAttestation)
 
 	// Odometer and health attestation endpoints
 	// OdometerStatement requires basic vehicle access
-	odometerMiddleware := jwtmiddleware.AllOfPermissions(vehicleAddr, httphandlers.TokenIDParam, []string{tokenclaims.PermissionGetNonLocationHistory})
-	app.Post("/v2/attestation/odometer-statement/:"+httphandlers.TokenIDParam, jwtAuth, onChain, odometerMiddleware, httpCtrl.CreateOdometerStatementAttestation)
+	odometerMiddleware := jwtmiddleware.AllOfPermissionsOnChain(chainID, vehicleAddr, httphandlers.TokenIDParam, []string{tokenclaims.PermissionGetNonLocationHistory})
+	app.Post("/v2/attestation/odometer-statement/:"+httphandlers.TokenIDParam, jwtAuth, odometerMiddleware, httpCtrl.CreateOdometerStatementAttestation)
 
 	// VehicleHealth requires location privilege as it includes health data over time
-	healthMiddleware := jwtmiddleware.AllOfPermissions(vehicleAddr, httphandlers.TokenIDParam, []string{tokenclaims.PermissionGetNonLocationHistory, tokenclaims.PermissionGetLocationHistory})
-	app.Post("/v2/attestation/vehicle-health/:"+httphandlers.TokenIDParam, jwtAuth, onChain, healthMiddleware, httpCtrl.CreateVehicleHealthAttestation)
+	healthMiddleware := jwtmiddleware.AllOfPermissionsOnChain(chainID, vehicleAddr, httphandlers.TokenIDParam, []string{tokenclaims.PermissionGetNonLocationHistory, tokenclaims.PermissionGetLocationHistory})
+	app.Post("/v2/attestation/vehicle-health/:"+httphandlers.TokenIDParam, jwtAuth, healthMiddleware, httpCtrl.CreateVehicleHealthAttestation)
 
 	return app
 }
@@ -112,20 +110,4 @@ func HealthCheck(ctx *fiber.Ctx) error {
 	}
 
 	return ctx.JSON(res)
-}
-
-// assetOnChain refuses a token whose asset DID isn't on chainID. It runs after
-// the JWT middleware.
-func assetOnChain(chainID uint64) fiber.Handler {
-	return func(c *fiber.Ctx) error {
-		claims, err := jwtmiddleware.GetTokenClaim(c)
-		if err != nil {
-			return err
-		}
-		did, err := cloudevent.DecodeERC721DID(claims.Asset)
-		if err != nil || did.ChainID != chainID {
-			return fiber.NewError(fiber.StatusUnauthorized, "Unauthorized! Token is not for an asset on this chain")
-		}
-		return c.Next()
-	}
 }
