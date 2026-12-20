@@ -38,6 +38,7 @@ func setupHttpServer(logger *zerolog.Logger, settings *config.Settings, httpCtrl
 		ErrorHandler:          fibercommon.ErrorHandler,
 		DisableStartupMessage: true,
 	})
+	app.Use(fibercommon.DecompressionLimit(0))
 	app.Use(recover.New(recover.Config{
 		Next:              nil,
 		EnableStackTrace:  true,

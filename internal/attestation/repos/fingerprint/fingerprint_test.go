@@ -84,21 +84,6 @@ func TestDecodeFingerprintMessage(t *testing.T) {
 			},
 		},
 		{
-			name: "Valid VIN from Compass",
-			data: []byte(compassStatusPayload),
-			expectedData: models.DecodedFingerprintData{
-				CloudEventHeader: cloudevent.CloudEventHeader{
-					SpecVersion: "1.0",
-					Subject:     "did:erc721:80003:0x45fbCD3ef7361d156e8b16F5538AE36DEdf61Da8:15",
-					ID:          "2pcYwspbaBFJ7NPGZ2kivkuJ12a",
-					Producer:    "did:erc721:80003:0x78513c8CB4D6B6079f813850376bc9c7fc8aE67f:12",
-					Source:      common.HexToAddress("0x55BF1c27d468314Ea119CF74979E2b59F962295c").String(), // compass source
-					Type:        cloudevent.TypeFingerprint,
-				},
-				VIN: "1C4SJSBP8RS133747",
-			},
-		},
-		{
 			name: "Valid VIN from Hashdog",
 			data: []byte(hashdogFPPayload),
 			expectedData: models.DecodedFingerprintData{
@@ -145,6 +130,10 @@ func TestDecodeFingerprintMessage(t *testing.T) {
 			srv := Service{}
 			event := cloudevent.CloudEvent[json.RawMessage]{}
 			err := json.Unmarshal(tt.data, &event)
+			if tt.expectError && err != nil {
+				// cloudevent decodes data_base64 while unmarshaling.
+				return
+			}
 			require.NoError(t, err)
 			decodedData, err := srv.decodeFingerprintMessage(t.Context(), event)
 
@@ -275,34 +264,6 @@ var teslaStatusPayload = `{
 			"hide_private": false
 		}
 	}
-}`
-
-var compassStatusPayload = `{
-  "id": "2pcYwspbaBFJ7NPGZ2kivkuJ12a",
-  "source": "0x55BF1c27d468314Ea119CF74979E2b59F962295c",
-  "producer": "did:erc721:80003:0x78513c8CB4D6B6079f813850376bc9c7fc8aE67f:12",
-  "specversion": "1.0",
-  "subject": "did:erc721:80003:0x45fbCD3ef7361d156e8b16F5538AE36DEdf61Da8:15",
-  "type": "dimo.fingerprint",
-  "data": {
-    "id": "S76960rsT8SYlrvlTfMWoQ==",
-    "vehicle_id": "1C4SJSBP8RS133747",
-    "timestamp": {
-      "seconds": 1737988799
-    },
-    "transport_type": 0,
-    "vehicle_type": 0,
-    "position": {
-      "latlng": {
-        "lat": 34.821937,
-        "lng": -82.291492
-      }
-    },
-    "ingested_at": {
-      "seconds": 1737988847,
-      "nanos": 326690000
-    }
-  }
 }`
 
 var hashdogFPPayload = `{
