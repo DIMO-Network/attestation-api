@@ -12,6 +12,7 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
 )
 
 // FetchAPIService implements the FetchAPIService interface using gRPC
@@ -78,7 +79,10 @@ func (c *FetchAPIService) getClient() (pb.FetchServiceClient, error) {
 	var err error
 	c.once.Do(func() {
 		var conn *grpc.ClientConn
-		conn, err = grpc.NewClient(c.fetchGRPCAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+		conn, err = grpc.NewClient(c.fetchGRPCAddr,
+			grpc.WithTransportCredentials(insecure.NewCredentials()),
+			grpc.WithUnaryInterceptor(ForwardBearerToken),
+		)
 		if err != nil {
 			err = fmt.Errorf("failed to connect to Fetch API gRPC server: %w", err)
 			return
@@ -86,4 +90,25 @@ func (c *FetchAPIService) getClient() (pb.FetchServiceClient, error) {
 		c.client = pb.NewFetchServiceClient(conn)
 	})
 	return c.client, err
+}
+
+type bearerTokenKey struct{}
+
+// WithBearerToken returns ctx carrying the caller's raw, already validated JWT,
+// which calls to fetch-api made with ctx forward.
+func WithBearerToken(ctx context.Context, token string) context.Context {
+	if token == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, bearerTokenKey{}, token)
+}
+
+// ForwardBearerToken sends the caller's JWT stored by WithBearerToken to fetch-api
+// as authorization metadata. fetch-api checks every request against the token, so
+// attestation-api can only read what the caller's token grants.
+func ForwardBearerToken(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, invoker grpc.UnaryInvoker, opts ...grpc.CallOption) error {
+	if tok, _ := ctx.Value(bearerTokenKey{}).(string); tok != "" {
+		ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+tok)
+	}
+	return invoker(ctx, method, req, reply, cc, opts...)
 }

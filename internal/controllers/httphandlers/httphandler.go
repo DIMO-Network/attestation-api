@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DIMO-Network/attestation-api/internal/client/fetchapi"
 	"github.com/DIMO-Network/cloudevent"
 	"github.com/gofiber/fiber/v2"
 )
@@ -95,7 +96,9 @@ func NewVCController(vinService VINVCService, pomService POMVCService, vehiclePo
 // @Security     BearerAuth
 // @Router /v2/attestation/vin/{tokenId} [post]
 func (v *HTTPController) CreateVINAttestation(fiberCtx *fiber.Ctx) error {
-	ctx := fiberCtx.Context()
+	// The fingerprint read from fetch-api forwards the caller's token, which the
+	// jwt and vin middlewares have already validated for this vehicle.
+	ctx := fetchapi.WithBearerToken(fiberCtx.Context(), bearerToken(fiberCtx))
 	tokenIDStr := fiberCtx.Params(TokenIDParam)
 	if tokenIDStr == "" {
 		return fiber.NewError(fiber.StatusBadRequest, "token_id query parameter is required")
@@ -325,4 +328,14 @@ func (v *HTTPController) CreateVehicleHealthAttestation(fiberCtx *fiber.Ctx) err
 	}
 
 	return fiberCtx.Status(fiber.StatusOK).JSON(successResponse{Message: successMessage})
+}
+
+// bearerToken returns the raw JWT of the request's Authorization header, or "".
+func bearerToken(c *fiber.Ctx) string {
+	h := strings.TrimSpace(c.Get(fiber.HeaderAuthorization))
+	const scheme = "bearer "
+	if len(h) > len(scheme) && strings.EqualFold(h[:len(scheme)], scheme) {
+		return strings.TrimSpace(h[len(scheme):])
+	}
+	return ""
 }
